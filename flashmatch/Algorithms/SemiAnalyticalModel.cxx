@@ -197,6 +197,9 @@ namespace flashmatch{
     // Temporary for printout
     double q_tot = 0;
     // end of temporary for printout
+
+    // Reuse the per-channel buffers across points in this hypothesis.
+    std::vector<double> direct_visibilities, reflected_visibilities;
     for ( size_t ipt = 0; ipt < trk.size(); ++ipt) {
       /// Get the 3D point in space from where photons should be propagated
       auto const& pt = trk[ipt];
@@ -206,12 +209,8 @@ namespace flashmatch{
       double n_original_photons = pt.q;
       q_tot += n_original_photons;
 
-      std::vector<double> direct_visibilities;
-      detectedDirectVisibilities(direct_visibilities, xyz);
-
-
-      std::vector<double> reflected_visibilities;
-      detectedReflectedVisibilities(reflected_visibilities, xyz);
+      directVisibilities(direct_visibilities, xyz, true);
+      reflectedVisibilities(reflected_visibilities, xyz, false, true);
 
       // if (ipt < 3){
       //   for (size_t op_det=0; op_det<direct_visibilities.size(); ++op_det) {
@@ -237,7 +236,7 @@ namespace flashmatch{
         double q = n_original_photons * visibility * _global_qe * _qe_v[op_det];
 
         flash.pe_v[op_det] += q;
-        geoalgo::Point_t const op_det_pos = fOpDetector[op_det].center;
+        geoalgo::Point_t const& op_det_pos = fOpDetector[op_det].center;
         // Update the closest distance to the PMT - only need to do this with direct or indirect light, add the visibility check if the charge is in a separate TPC.
         double distance = (xyz - op_det_pos).Length();
         if (distance < flash.closest_pds_v[op_det] && visibility > 0) {
@@ -330,10 +329,17 @@ namespace flashmatch{
   void SemiAnalyticalModel::detectedDirectVisibilities(std::vector<double>& DetectedVisibilities,
                                                         geoalgo::Point_t const& ScintPoint) const
   {
+    directVisibilities(DetectedVisibilities, ScintPoint, false);
+  }
 
+  void SemiAnalyticalModel::directVisibilities(std::vector<double>& DetectedVisibilities,
+                                              geoalgo::Point_t const& ScintPoint,
+                                              bool applyMask) const
+  {
     DetectedVisibilities.resize(fNOpDets);
     for (size_t OpDet = 0; OpDet < fNOpDets; ++OpDet) {
-      if (!isOpDetInSameTPC(ScintPoint, fOpDetector[OpDet].center)) {
+      if ((applyMask && !_channel_mask[OpDet]) ||
+          !isOpDetInSameTPC(ScintPoint, fOpDetector[OpDet].center)) {
         DetectedVisibilities[OpDet] = 0.;
         continue;
       }
@@ -489,6 +495,15 @@ namespace flashmatch{
     geoalgo::Point_t const& ScintPoint,
     bool AnodeMode) const
   {
+    reflectedVisibilities(ReflDetectedVisibilities, ScintPoint, AnodeMode, false);
+  }
+
+  void SemiAnalyticalModel::reflectedVisibilities(
+    std::vector<double>& ReflDetectedVisibilities,
+    geoalgo::Point_t const& ScintPoint,
+    bool AnodeMode,
+    bool applyMask) const
+  {
     // 1). calculate visibility of VUV photons on
     // reflective foils via solid angle + Gaisser-Hillas
     // corrections:
@@ -563,7 +578,8 @@ namespace flashmatch{
     const geoalgo::Point_t hotspot = {plane_depth, ScintPoint[1], ScintPoint[2]};
     ReflDetectedVisibilities.resize(fNOpDets);
     for (size_t OpDet = 0; OpDet < fNOpDets; ++OpDet) {
-      if (!isOpDetInSameTPC(ScintPoint, fOpDetector[OpDet].center)) {
+      if ((applyMask && !_channel_mask[OpDet]) ||
+          !isOpDetInSameTPC(ScintPoint, fOpDetector[OpDet].center)) {
         ReflDetectedVisibilities[OpDet] = 0.;
         continue;
       }

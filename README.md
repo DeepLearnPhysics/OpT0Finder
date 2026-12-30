@@ -12,6 +12,14 @@ make -j
 ```
 Per-shell (i.e. when you re-login), you have to run `source configure.sh`. No need to re-build unless you would like to (e.g. maybe you modified the source code).
 
+## SBND light model tests
+
+After building, run `test/run_semianalytical_mask.sh` from the repository root.
+It checks that the semi-analytical model preserves the light prediction and
+closest-detector distances on enabled channels and that public visibility
+queries still return every detector. It also tests the reflected-light
+interpolation at and beyond grid boundaries.
+
 ## Example
 Coming soon...
 

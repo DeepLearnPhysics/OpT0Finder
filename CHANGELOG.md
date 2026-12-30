@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.1 - 2026-12-30
+
+### Performance
+
+- Skip masked optical channels when estimating semi-analytical flash spectra and reuse visibility buffers across charge points. Public visibility queries still cover all channels.
+- Evaluate only the two radial rows needed for reflected-light interpolation, preserving the existing boundary behavior.
+
+### Tests
+
+- Added standalone checks for channel masks, detector-wide visibility queries and interpolation at grid boundaries.
+
 ## v1.0.0 - 2026-04-17
 
 First tagged release of OpT0Finder for current ICARUS/SBND SPINE workflows.

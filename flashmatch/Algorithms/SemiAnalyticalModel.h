@@ -95,6 +95,16 @@ namespace flashmatch {
   private:
     double VUVAbsorptionLength() const;
 
+    // FillEstimate uses the configured channel mask. Public visibility queries
+    // return all channels, including those excluded from flash matching.
+    void directVisibilities(std::vector<double>& visibilities,
+                            geoalgo::Point_t const& point,
+                            bool applyMask) const;
+    void reflectedVisibilities(std::vector<double>& visibilities,
+                               geoalgo::Point_t const& point,
+                               bool anodeMode,
+                               bool applyMask) const;
+
     // structure for rectangular solid angle calculation
     struct Dims {
       double h, w; // height, width
