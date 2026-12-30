@@ -8,3 +8,9 @@ cd "${FMATCH_BASEDIR:?Source configure.sh first}"
     -L"$FMATCH_LIBDIR" -lflashmatch $(root-config --libs) -lMinuit \
     $("$FMATCH_PYTHON_CONFIG" --embed --ldflags)
 "$FMATCH_BINDIR/test_semianalytical_mask"
+
+"${FMATCH_CXX}" -O2 $(root-config --cflags) -Iflashmatch/Algorithms \
+    test/test_interpolation.cxx -o "$FMATCH_BINDIR/test_interpolation" \
+    -L"$FMATCH_LIBDIR" -lflashmatch $(root-config --libs) -lMinuit \
+    $("$FMATCH_PYTHON_CONFIG" --embed --ldflags)
+"$FMATCH_BINDIR/test_interpolation"
