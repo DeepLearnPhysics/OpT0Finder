@@ -32,6 +32,29 @@ int main()
   model.detectedDirectVisibilities(direct, point);
   model.detectedReflectedVisibilities(reflected, point);
 
+  // Check the nearest visible point independently with the original vector
+  // arithmetic. Cover both drift volumes and channels with no direct light.
+  for (double drift : {-1., 1.}) {
+    QCluster_t samples;
+    samples.emplace_back(drift * 2., -175.,  25., 1000.);
+    samples.emplace_back(drift * 60.,   0., 250., 1500.);
+    samples.emplace_back(drift * 180., 140., 460., 2000.);
+    std::vector<double> nearest(all.size(), 1.e9);
+    for (const auto& sample : samples) {
+      const geoalgo::Point_t xyz = {sample.x, sample.y, sample.z};
+      std::vector<double> visibility;
+      model.detectedDirectVisibilities(visibility, xyz);
+      for (int ch : all) {
+        if (visibility[ch] > 0.) {
+          const double distance = (xyz - detector.PMTPosition(ch)).Length();
+          if (distance < nearest[ch]) nearest[ch] = distance;
+        }
+      }
+    }
+    const auto estimate = model.GetEstimate(samples);
+    for (int ch : all) assert(estimate.closest_pds_v[ch] == nearest[ch]);
+  }
+
   // Change the mask on the same model, including an empty selection.
   for (int parity : {0, 1, 2}) {
     std::vector<int> enabled;

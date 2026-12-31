@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Use fixed-size three-dimensional displacements for semi-analytical light estimates. Skip closest-distance computations for points without direct visibility.
+
 ## v1.0.1 - 2026-12-30
 
 ### Performance
