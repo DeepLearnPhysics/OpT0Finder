@@ -9,6 +9,27 @@
 #include <iostream>
 #include <vector>
 #include <cassert>
+#include <array>
+
+namespace {
+  // Optical positions are three-dimensional. Avoid a dynamically allocated
+  // geoalgo vector for every point and optical channel.
+  using Delta = std::array<double, 3>;
+
+  Delta displacement(geoalgo::Point_t const& point, geoalgo::Point_t const& center)
+  {
+    assert(point.size() == 3 && center.size() == 3);
+    return {point[0] - center[0], point[1] - center[1], point[2] - center[2]};
+  }
+
+  double norm3(Delta const& delta)
+  {
+    // Preserve the summation order of geoalgo::Vector::SqLength.
+    double sum = 0.;
+    for (double x : delta) sum += x * x;
+    return std::sqrt(sum);
+  }
+} // namespace
 
 #if USING_LARSOFT == 0
 namespace flashmatch {
@@ -236,10 +257,11 @@ namespace flashmatch{
         double q = n_original_photons * visibility * _global_qe * _qe_v[op_det];
 
         flash.pe_v[op_det] += q;
-        geoalgo::Point_t const& op_det_pos = fOpDetector[op_det].center;
-        // Update the closest distance to the PMT - only need to do this with direct or indirect light, add the visibility check if the charge is in a separate TPC.
-        double distance = (xyz - op_det_pos).Length();
-        if (distance < flash.closest_pds_v[op_det] && visibility > 0) {
+
+        // Only visible points contribute to the closest detector distance.
+        if (!(visibility > 0.)) continue;
+        const double distance = norm3(displacement(xyz, fOpDetector[op_det].center));
+        if (distance < flash.closest_pds_v[op_det]) {
           FLASH_DEBUG() << "Updating closest distance to PMT " << op_det << " to " << distance << std::endl;
           flash.closest_pds_v[op_det] = distance;
         }
@@ -352,8 +374,8 @@ namespace flashmatch{
                                             OpticalDetector const& opDet) const
   {
     // distance and angle between ScintPoint and OpDet center
-    geoalgo::Vector_t const relative = ScintPoint - opDet.center;
-    const double distance = relative.Length();
+    auto const relative = displacement(ScintPoint, opDet.center);
+    const double distance = norm3(relative);
     double cosine;
     if (opDet.orientation == 2)
       cosine = std::abs(relative[2]) / distance;
@@ -605,11 +627,11 @@ namespace flashmatch{
     // calculate visibility of the optical
     // detector from the hotspot using solid angle:
 
-    geoalgo::Vector_t const emission_relative = hotspot - opDet.center;
+    auto const emission_relative = displacement(hotspot, opDet.center);
 
     // calculate distances and angles for application of corrections
     // distance from hotspot to optical detector
-    const double distance_vis = emission_relative.Length();
+    const double distance_vis = norm3(emission_relative);
     //  angle between hotspot and optical detector
     double cosine_vis;
     if (opDet.orientation == 2) { // lateral fixed at z
